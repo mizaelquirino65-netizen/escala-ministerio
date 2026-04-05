@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ministério de Música — Escala</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js" defer></script>
+<style>
+  :root {
+    --bg: #0a1628; --card: #0d2244; --card2: #0f2a52;
+    --blue: #1d6fc4; --blue-light: #3b8fe8; --blue-lighter: #5aa8ff;
+    --text: #e8f0fe; --text-muted: #7a9cc4; --text-dim: #4a6a8a;
+    --green: #22c55e; --red: #ef4444; --amber: #f59e0b;
+    --border: rgba(61,120,200,0.25); --border-bright: rgba(61,120,200,0.5);
+    --radius: 12px; --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Lato', sans-serif; min-height: 100vh; }
+  h1,h2,h3,h4 { font-family: 'Montserrat', sans-serif; }
+
+  ::-webkit-scrollbar { width: 6px; } 
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--blue); border-radius: 3px; }
+
+  .topbar { background: var(--card); border-bottom: 1px solid var(--border); padding: 0 1.5rem; display: flex; align-items: center; justify-content: space-between; height: 60px; position: sticky; top: 0; z-index: 100; }
+  .topbar-brand { display: flex; align-items: center; gap: 10px; }
+  .topbar-brand svg { color: var(--blue-light); }
+  .topbar-brand span { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 16px; color: var(--text); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .notif-btn { position: relative; background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 6px; border-radius: 8px; transition: all .2s; }
+  .notif-btn:hover { background: var(--card2); color: var(--text); }
+  .notif-badge { position: absolute; top: 2px; right: 2px; background: var(--red); color: #fff; font-size: 10px; font-weight: 700; border-radius: 50%; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; font-family: 'Montserrat', sans-serif; }
+  .home-btn { background: none; border: 1px solid var(--border); color: var(--text-muted); padding: 5px 12px; border-radius: 20px; cursor: pointer; font-size: 13px; transition: all .2s; }
+  .home-btn:hover { border-color: var(--blue-light); color: var(--text); }
+  .user-chip { font-size: 12px; color: var(--text-muted); background: var(--card2); padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border); }
+
+  .notif-panel { position: absolute; top: 60px; right: 12px; width: 340px; background: var(--card); border: 1px solid var(--border-bright); border-radius: var(--radius); overflow: hidden; z-index: 200; display: none; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+  .notif-panel.open { display: block; }
+  .notif-panel-head { padding: 12px 16px; border-bottom: 1px solid var(--border); font-family: 'Montserrat', sans-serif; font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .notif-item { padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .notif-item:last-child { border-bottom: none; }
+  .notif-item.unread { background: rgba(29,111,196,0.1); }
+  .notif-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .notif-empty { padding: 24px; text-align: center; color: var(--text-muted); font-size: 13px; }
+
+  .page { display: none; } .page.active { display: block; }
+  .container { max-width: 960px; margin: 0 auto; padding: 2rem 1rem; }
+
+  .home-hero { text-align: center; padding: 3rem 1rem 2rem; }
+  .home-hero h1 { font-size: clamp(24px, 5vw, 40px); font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .home-hero p { color: var(--text-muted); font-size: 16px; }
+  .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 2rem; }
+  .home-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 2rem 1.5rem; text-align: center; cursor: pointer; transition: all .25s; }
+  .home-card:hover { border-color: var(--blue-light); background: var(--card2); transform: translateY(-3px); box-shadow: 0 8px 24px rgba(29,111,196,0.2); }
+  .home-card-icon { width: 56px; height: 56px; border-radius: 50%; background: rgba(29,111,196,0.2); margin: 0 auto 1rem; display: flex; align-items: center; justify-content: center; }
+  .home-card-icon svg { color: var(--blue-light); }
+  .home-card h3 { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 6px; }
+  .home-card p { font-size: 13px; color: var(--text-muted); }
+  .home-card .lock-badge { display: inline-block; font-size: 10px; background: rgba(245,158,11,0.2); color: var(--amber); border-radius: 20px; padding: 2px 8px; margin-top: 8px; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 12px; }
+  .card-blue { background: rgba(29,111,196,0.1); border: 1px solid rgba(29,111,196,0.3); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 12px; }
+  .card-red { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.35); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 10px; }
+  .card-green { background: rgba(34,197,94,0.08); border: 1px solid rgba(34,197,94,0.3); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 10px; }
+  .culto-card { border-left: 3px solid var(--blue-light); border-radius: 0 var(--radius) var(--radius) 0; }
+
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 10px; }
+  .section-title { font-size: 18px; font-weight: 700; color: var(--text); }
+  .section-sub { font-size: 13px; color: var(--text-muted); margin-top: 2px; }
+
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; overflow-x: auto; }
+  .tab-btn { padding: 10px 18px; background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 13px; font-family: 'Montserrat', sans-serif; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: all .2s; }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--blue-light); border-bottom-color: var(--blue-light); }
+  .tab-content { display: none; } .tab-content.active { display: block; }
+
+  .form-group { margin-bottom: 14px; }
+  .form-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 5px; font-family: 'Montserrat', sans-serif; text-transform: uppercase; letter-spacing: .5px; }
+  .form-control { width: 100%; background: rgba(255,255,255,0.05); border: 1px solid var(--border-bright); border-radius: var(--radius-sm); padding: 9px 12px; color: var(--text); font-size: 14px; font-family: 'Lato', sans-serif; transition: border-color .2s; }
+  .form-control:focus { outline: none; border-color: var(--blue-light); background: rgba(59,143,232,0.08); }
+  .form-control option { background: #0d2244; }
+  textarea.form-control { resize: vertical; min-height: 80px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+  .btn { padding: 8px 18px; border-radius: var(--radius-sm); border: none; cursor: pointer; font-size: 13px; font-family: 'Montserrat', sans-serif; font-weight: 600; transition: all .2s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--blue); color: #fff; } .btn-primary:hover { background: var(--blue-light); }
+  .btn-outline { background: transparent; border: 1px solid var(--border-bright); color: var(--text-muted); } .btn-outline:hover { border-color: var(--blue-light); color: var(--text); }
+  .btn-green { background: rgba(34,197,94,0.15); color: var(--green); border: 1px solid rgba(34,197,94,0.3); } .btn-green:hover { background: rgba(34,197,94,0.25); }
+  .btn-red { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); } .btn-red:hover { background: rgba(239,68,68,0.25); }
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+  .btn-xs { padding: 3px 9px; font-size: 11px; }
+  .btn-wpp { background: #25D366; color: #fff; } .btn-wpp:hover { background: #1ebe5d; }
+  .btn-pdf { background: #dc2626; color: #fff; } .btn-pdf:hover { background: #b91c1c; }
+  .btn-back { background: none; border: none; color: var(--text-muted); cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 0; margin-bottom: 1.25rem; font-family: 'Montserrat', sans-serif; }
+  .btn-back:hover { color: var(--text); }
+
+  .badge { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 20px; font-weight: 600; font-family: 'Montserrat', sans-serif; }
+  .badge-blue { background: rgba(29,111,196,0.2); color: var(--blue-lighter); }
+  .badge-blue-solid { background: var(--blue); color: #fff; }
+  .badge-green { background: rgba(34,197,94,0.15); color: var(--green); }
+  .badge-red { background: rgba(239,68,68,0.15); color: var(--red); }
+  .badge-amber { background: rgba(245,158,11,0.15); color: var(--amber); }
+  .badge-gray { background: rgba(255,255,255,0.08); color: var(--text-muted); }
+
+  .avatar { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; font-family: 'Montserrat', sans-serif; }
+
+  .table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { background: rgba(29,111,196,0.2); padding: 10px 14px; text-align: left; font-size: 11px; font-family: 'Montserrat', sans-serif; font-weight: 700; color: var(--blue-lighter); text-transform: uppercase; letter-spacing: .4px; border-bottom: 1px solid var(--border); }
+  tbody td { padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: rgba(29,111,196,0.05); }
+
+  .empty { text-align: center; padding: 3rem 1rem; color: var(--text-muted); }
+  .empty svg { color: var(--text-dim); margin-bottom: 12px; }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+
+  .grupo-label { font-size: 11px; font-weight: 700; color: var(--blue-lighter); text-transform: uppercase; letter-spacing: .5px; margin: 10px 0 6px; font-family: 'Montserrat', sans-serif; }
+
+  .instr-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; }
+  .instr-label { font-size: 13px; color: var(--text-muted); width: 110px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+    <span>Ministério de Música</span>
+  </div>
+  <div class="topbar-right" id="topbar-right">
+    <div style="position:relative">
+      <button class="notif-btn" onclick="toggleNotif()" id="notif-btn" style="display:none">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="notif-badge" id="notif-badge" style="display:none">0</span>
+      </button>
+      <div class="notif-panel" id="notif-panel"></div>
+    </div>
+    <span class="user-chip" id="user-chip" style="display:none"></span>
+    <button class="home-btn" onclick="goHome()" id="home-btn" style="display:none">← Início</button>
+  </div>
+</div>
+
+<!-- HOME -->
+<div id="page-home" class="page active">
+  <div class="container">
+    <div class="home-hero">
+      <h1>🎵 Escala do Ministério</h1>
+      <p>Gerencie escalas, disponibilidades e equipes com facilidade</p>
+    </div>
+    <div class="home-grid">
+      <div class="home-card" onclick="goTo('page-geral')">
+        <div class="home-card-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </div>
+        <h3>Escala Geral</h3>
+        <p>Visualize todos os cultos e escalas do mês</p>
+      </div>
+      <div class="home-card" onclick="goTo('page-individual')">
+        <div class="home-card-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        </div>
+        <h3>Escala Individual</h3>
+        <p>Veja sua escala pessoal e equipe do culto</p>
+      </div>
+      <div class="home-card" onclick="goTo('page-disp-login')">
+        <div class="home-card-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </div>
+        <h3>Disponibilidade</h3>
+        <p>Informe seus cultos disponíveis</p>
+        <span class="lock-badge">🔒 Requer login</span>
+      </div>
+      <div class="home-card" onclick="goTo('page-admin-login')">
+        <div class="home-card-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h3>Painel Admin</h3>
+        <p>Gerencie cultos, escalas e músicos</p>
+        <span class="lock-badge">🔒 Admin</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ESCALA GERAL -->
+<div id="page-geral" class="page">
+  <div class="container">
+    <button class="btn-back" onclick="goHome()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg> Voltar ao início
+    </button>
+    <div class="section-header">
+      <div><div class="section-title">Escala Geral</div><div class="section-sub">Todos os cultos do período</div></div>
+    </div>
+    <div class="month-filter">
+      <select class="form-control" id="eg-ano"></select>
+      <select class="form-control" id="eg-mes"></select>
+      <button class="btn btn-primary btn-sm" onclick="renderGeralLista()">Filtrar</button>
+    </div>
+    <div id="eg-lista"></div>
+  </div>
+</div>
+
+<!-- ESCALA INDIVIDUAL -->
+<div id="page-individual" class="page">
+  <div class="container">
+    <button class="btn-back" onclick="goHome()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg> Voltar ao início
+    </button>
+    <div class="section-header">
+      <div><div class="section-title">Escala Individual</div><div class="section-sub">Selecione um músico</div></div>
+    </div>
+    <div class="month-filter">
+      <select class="form-control" id="ei-musico" style="flex:2" onchange="renderIndividualLista()"><option value="">— Selecione o músico —</option></select>
+      <select class="form-control" id="ei-ano"></select>
+      <select class="form-control" id="ei-mes"></select>
+      <button class="btn btn-primary btn-sm" onclick="renderIndividualLista()">Filtrar</button>
+    </div>
+    <div id="ei-lista"></div>
+  </div>
+</div>
+
+<!-- DISP LOGIN -->
+<div id="page-disp-login" class="page">
+  <div class="login-wrap">
+    <div class="login-box">
+      <div class="login-head">
+        <div class="login-head-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        </div>
+        <h2>Disponibilidade</h2>
+        <p>Acesse com seu usuário e senha</p>
+      </div>
+      <div class="login-body">
+        <div id="dl-error" class="msg msg-error" style="display:none">Usuário ou senha incorretos.</div>
+        <div class="form-group"><label class="form-label">Usuário</label><input class="form-control" id="dl-user" placeholder="Seu login" onkeydown="if(event.key==='Enter')doDispLogin()"></div>
+        <div class="form-group"><label class="form-label">Senha</label><input type="password" class="form-control" id="dl-pass" placeholder="Senha" onkeydown="if(event.key==='Enter')doDispLogin()"></div>
+        <button class="btn btn-primary" style="width:100%;padding:10px;justify-content:center;margin-top:4px" onclick="doDispLogin()">Entrar</button>
+        <button class="btn btn-outline" style="width:100%;padding:9px;justify-content:center;margin-top:8px" onclick="goHome()">Voltar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DISPONIBILIDADE -->
+<div id="page-disponibilidade" class="page">
+  <div class="container">
+    <div class="section-header">
+      <div><div class="section-title" id="disp-username-title">Disponibilidade</div><div class="section-sub">Informe sua disponibilidade por mês</div></div>
+    </div>
+    <div class="month-filter">
+      <select class="form-control" id="disp-ano"></select>
+      <select class="form-control" id="disp-mes"></select>
+      <button class="btn btn-primary btn-sm" onclick="renderDispPage()">Filtrar</button>
+    </div>
+    <div id="disp-lista"></div>
+    <div style="margin-top:1.25rem;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="finalizarDisp()">✓ Finalizado</button>
+      <button class="btn btn-outline" onclick="showTrocaModal()">↔ Trocar Escala</button>
+    </div>
+    <div id="disp-resumo" style="display:none;margin-top:1.5rem"></div>
+  </div>
+</div>
+
+<!-- ADMIN LOGIN -->
+<div id="page-admin-login" class="page">
+  <div class="login-wrap">
+    <div class="login-box">
+      <div class="login-head">
+        <div class="login-head-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h2>Painel Admin</h2>
+        <p>Acesso restrito ao administrador</p>
+      </div>
+      <div class="login-body">
+        <div id="al-error" class="msg msg-error" style="display:none">Usuário ou senha incorretos.</div>
+        <div class="form-group"><label class="form-label">Usuário</label><input class="form-control" id="al-user" placeholder="admin" onkeydown="if(event.key==='Enter')doAdminLogin()"></div>
+        <div class="form-group"><label class="form-label">Senha</label><input type="password" class="form-control" id="al-pass" placeholder="Senha" onkeydown="if(event.key==='Enter')doAdminLogin()"></div>
+        <button class="btn btn-primary" style="width:100%;padding:10px;justify-content:center;margin-top:4px" onclick="doAdminLogin()">Entrar</button>
+        <button class="btn btn-outline" style="width:100%;padding:9px;justify-content:center;margin-top:8px" onclick="goHome()">Voltar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN PAINEL -->
+<div id="page-admin" class="page">
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showAdminTab('tab-dashboard',this)">Dashboard</button>
+      <button class="tab-btn" onclick="showAdminTab('tab-cultos',this)">Cultos</button>
+      <button class="tab-btn" onclick="showAdminTab('tab-escalas',this)">Escalas</button>
+      <button class="tab-btn" onclick="showAdminTab('tab-musicos',this)">Músicos</button>
+      <button class="tab-btn" onclick="showAdminTab('tab-disponibilidade',this)">Disponibilidade</button>
+      <button class="tab-btn" onclick="showAdminTab('tab-exportar',this)">Exportar</button>
+    </div>
+    <div id="tab-dashboard" class="tab-content active"></div>
+    <div id="tab-cultos" class="tab-content"></div>
+    <div id="tab-escalas" class="tab-content"></div>
+    <div id="tab-musicos" class="tab-content"></div>
+    <div id="tab-disponibilidade" class="tab-content"></div>
+    <div id="tab-exportar" class="tab-content"></div>
+  </div>
+</div>
+
+<!-- MODAL TROCAR -->
+<div id="modal-troca" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:300;align-items:center;justify-content:center;padding:1rem">
+  <div style="background:var(--card);border:1px solid var(--border-bright);border-radius:var(--radius);padding:1.5rem;max-width:440px;width:100%">
+    <h3 style="margin-bottom:1rem;font-size:16px">Solicitar Troca de Escala</h3>
+    <div class="form-group"><label class="form-label">Culto</label><select class="form-control" id="troca-culto"></select></div>
+    <div class="form-group"><label class="form-label">Substituto</label><select class="form-control" id="troca-subs"></select></div>
+    <div class="form-group"><label class="form-label">Motivo</label><textarea class="form-control" id="troca-motivo" placeholder="Informe o motivo da troca..."></textarea></div>
+    <div style="display:flex;gap:8px;margin-top:4px">
+      <button class="btn btn-primary" onclick="enviarTroca()">Enviar solicitação</button>
+      <button class="btn btn-outline" onclick="closeTroca()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ====================== DADOS ======================
+const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const FUNCOES = ['Ministro(a)','Backing Vocal','Guitarra','Baixo','Bateria','Teclado','Violão','Saxofone','Trompete','Percussão','Sonoplasta','Projeção'];
+
+let musicos = [
+  {id:1,nome:'Ana Beatriz',funcoes:['Ministro(a)','Violão'],login:'ana',senha:'1234',ativo:true},
+  {id:2,nome:'Carlos Mendes',funcoes:['Guitarra'],login:'carlos',senha:'1234',ativo:true},
+  {id:3,nome:'Fernanda Lima',funcoes:['Backing Vocal','Teclado'],login:'fernanda',senha:'1234',ativo:true},
+  {id:4,nome:'João Paulo',funcoes:['Bateria'],login:'joao',senha:'1234',ativo:true},
+  {id:5,nome:'Mariana Costa',funcoes:['Backing Vocal','Violão'],login:'mariana',senha:'1234',ativo:true},
+  {id:6,nome:'Rafael Souza',funcoes:['Baixo'],login:'rafael',senha:'1234',ativo:true},
+  {id:7,nome:'Tiago Alves',funcoes:['Ministro(a)','Teclado'],login:'tiago',senha:'1234',ativo:true},
+];
+let nextMid = 8;
+
+let cultos = [
+  {id:1,nome:'Culto Domingo Manhã',data:'2026-04-06',horario:'09:00',tipo:'manhã',dispAberto:true,escalaFeita:false},
+  {id:2,nome:'Culto Quinta',data:'2026-04-09',horario:'19:30',tipo:'semana',dispAberto:true,escalaFeita:false},
+  {id:3,nome:'Culto Domingo Noite',data:'2026-04-13',horario:'19:00',tipo:'noite',dispAberto:false,escalaFeita:true},
+  {id:4,nome:'Culto Domingo Manhã',data:'2026-05-04',horario:'09:00',tipo:'manhã',dispAberto:true,escalaFeita:false},
+  {id:5,nome:'Culto Quinta',data:'2026-05-08',horario:'19:30',tipo:'semana',dispAberto:true,escalaFeita:false},
+];
+let nextCid = 6;
+
+let escalas = [
+  {id:1,cultoId:1,ministro:1,backings:[3,5],instrumentos:{Guitarra:2,Baixo:6,Bateria:4,Teclado:3}},
+  {id:2,cultoId:2,ministro:7,backings:[3],instrumentos:{Guitarra:2,Baixo:6,Bateria:4}},
+  {id:3,cultoId:3,ministro:1,backings:[5,3],instrumentos:{Teclado:7,Bateria:4,Baixo:6}},
+];
+let nextEid = 4;
+
+let disponibilidade = {
+  1:{1:true,2:true,3:false,4:true,5:true},
+  2:{1:true,2:true,3:true,4:true,5:true},
+  3:{1:true,2:false,3:true,4:true,5:true},
+  4:{1:true,2:true,3:true,4:true,5:true},
+  5:{1:true,2:true,3:true,4:false,5:true},
+  6:{1:true,2:true,3:true,4:true,5:true},
+  7:{1:true,2:true,3:true,4:true,5:true},
+};
+let justificativas = {};
+let notificacoes = [
+  {id:1,tipo:'troca',de:5,para:3,cultoId:2,motivo:'Viagem de trabalho',lida:false,status:'pendente'},
+];
+let nextNid = 2;
+
+let currentUser = null;
+let dispCurrentUser = null;
+
+// ====================== UTILS ======================
+function fmt(d){if(!d)return''; let dt=new Date(d+'T12:00:00'); return dt.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'});}
+function fmtShort(d){if(!d)return''; return new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});}
+function getAno(d){return d?new Date(d+'T12:00:00').getFullYear():0;}
+function getMes(d){return d?new Date(d+'T12:00:00').getMonth():0;}
+function iniciais(n){return n.split(' ').slice(0,2).map(x=>x[0]).join('').toUpperCase();}
+function avColor(id){const c=[['#1d6fc4','#93c5fd'],['#7c3aed','#c4b5fd'],['#0f766e','#5eead4'],['#b45309','#fcd34d'],['#be185d','#f9a8d4'],['#065f46','#6ee7b7']]; return c[id%6];}
+function av(m,size=32){let c=avColor(m.id); return `<div class="avatar" style="width:${size}px;height:${size}px;font-size:${size<=28?9:11}px;background:${c[0]}33;color:${c[1]};border:1px solid ${c[0]}66">${iniciais(m.nome)}</div>`;}
+function getMById(id){return musicos.find(m=>m.id===id);}
+function getCById(id){return cultos.find(c=>c.id===id);}
+function getEscByCulto(cid){return escalas.find(e=>e.cultoId===cid);}
+function getCultosMes(ano,mes){return cultos.filter(c=>{let dt=new Date(c.data+'T12:00:00'); return dt.getFullYear()===ano&&dt.getMonth()===mes;});}
+function getDisp(mid,cid){let d=disponibilidade[mid]; if(!d||d[cid]===undefined)return true; return d[cid];}
+function setDisp(mid,cid,v){if(!disponibilidade[mid])disponibilidade[mid]={}; disponibilidade[mid][cid]=v;}
+function getJust(mid,cid){return justificativas[mid]&&justificativas[mid][cid]?justificativas[mid][cid]:'';}
+function setJust(mid,cid,v){if(!justificativas[mid])justificativas[mid]={}; justificativas[mid][cid]=v;}
+function unreadNotifs(uid){return notificacoes.filter(n=>!n.lida&&(n.para===uid||uid==='admin')).length;}
+function nowAno(){return new Date().getFullYear();}
+function nowMes(){return new Date().getMonth();}
+
+// ====================== POPULATE SELECT ======================
+function populateSel(prefix){
+  let sa = document.getElementById(prefix+'-ano');
+  let sm = document.getElementById(prefix+'-mes');
+  if(!sa || !sm) return;
+
+  sa.innerHTML = '';
+  sm.innerHTML = '';
+
+  [2025,2026,2027].forEach(a => sa.innerHTML += `<option value="${a}" ${a===nowAno()?'selected':''}>${a}</option>`);
+  MESES.forEach((m,i) => sm.innerHTML += `<option value="${i}" ${i===nowMes()?'selected':''}>${m}</option>`);
+}
+
+// ====================== NAVEGAÇÃO ======================
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('home-btn').style.display = id === 'page-home' ? 'none' : 'inline-flex';
+}
+
+function goHome(){
+  showPage('page-home');
+  document.getElementById('user-chip').style.display = 'none';
+  document.getElementById('notif-btn').style.display = 'none';
+  currentUser = null;
+  dispCurrentUser = null;
+}
+
+function goTo(id){
+  showPage(id);
+  if(id === 'page-geral') { populateSel('eg'); renderGeralLista(); }
+  if(id === 'page-individual') { populateSel('ei'); populateMusicoSel(); renderIndividualLista(); }
+}
+
+// ====================== LOGIN ======================
+function doDispLogin(){
+  let u = document.getElementById('dl-user').value.trim();
+  let p = document.getElementById('dl-pass').value;
+  let err = document.getElementById('dl-error');
+  err.style.display = 'none';
+
+  let m = musicos.find(x => x.login === u && x.senha === p && x.ativo);
+  if(m){
+    dispCurrentUser = m;
+    showPage('page-disponibilidade');
+    document.getElementById('disp-username-title').textContent = m.nome + ' — Disponibilidade';
+    document.getElementById('user-chip').textContent = m.nome;
+    document.getElementById('user-chip').style.display = '';
+    document.getElementById('notif-btn').style.display = '';
+    populateSel('disp');
+    renderDispPage();
+    updateNotifBadge();
+  } else {
+    err.style.display = 'block';
+  }
+}
+
+function doAdminLogin(){
+  let u = document.getElementById('al-user').value.trim();
+  let p = document.getElementById('al-pass').value;
+  let err = document.getElementById('al-error');
+  err.style.display = 'none';
+
+  if(u === 'admin' && p === 'admin123'){
+    currentUser = 'admin';
+    showPage('page-admin');
+    document.getElementById('user-chip').textContent = 'Administrador';
+    document.getElementById('user-chip').style.display = '';
+    document.getElementById('notif-btn').style.display = '';
+    renderAdminDash();
+    updateNotifBadge();
+  } else {
+    err.style.display = 'block';
+  }
+}
+
+// ====================== NOTIFICAÇÕES ======================
+function updateNotifBadge(){
+  let uid = dispCurrentUser ? dispCurrentUser.id : 'admin';
+  let n = unreadNotifs(uid);
+  let badge = document.getElementById('notif-badge');
+  badge.style.display = n > 0 ? 'flex' : 'none';
+  badge.textContent = n;
+}
+
+function toggleNotif(){
+  let panel = document.getElementById('notif-panel');
+  panel.classList.toggle('open');
+  if(panel.classList.contains('open')) renderNotifPanel();
+}
+
+function renderNotifPanel(){
+  let uid = dispCurrentUser ? dispCurrentUser.id : 'admin';
+  let minas = notificacoes.filter(n => n.para === uid || uid === 'admin');
+  let panel = document.getElementById('notif-panel');
+
+  if(!minas.length){
+    panel.innerHTML = `<div class="notif-panel-head"><span>Notificações</span><button onclick="toggleNotif()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:18px">×</button></div><div class="notif-empty">Nenhuma notificação</div>`;
+    return;
+  }
+
+  let html = `<div class="notif-panel-head"><span>Notificações</span><button onclick="toggleNotif()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:18px">×</button></div>`;
+  minas.forEach(n => {
+    let de = getMById(n.de);
+    let para = getMById(n.para);
+    let culto = getCById(n.cultoId);
+    if(n.tipo === 'troca'){
+      html += `<div class="notif-item ${n.lida?'':'unread'}">
+        <div style="font-size:13px;margin-bottom:4px"><strong>${de?de.nome:'?'}</strong> solicitou troca com <strong>${para?para.nome:'?'}</strong></div>
+        <div style="font-size:12px;color:var(--text-muted)">Culto: ${culto?culto.nome:'?'} · ${culto?fmtShort(culto.data):''}</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Motivo: ${n.motivo||'—'}</div>
+        ${n.status==='pendente' && (uid===n.para || uid==='admin') ? 
+          `<div class="notif-actions">
+            <button class="btn btn-sm btn-green" onclick="aprovarTroca(${n.id})">✓ Aprovar</button>
+            <button class="btn btn-sm btn-red" onclick="recusarTroca(${n.id})">✗ Recusar</button>
+          </div>` : 
+          `<div style="margin-top:6px"><span class="badge ${n.status==='aprovada'?'badge-green':n.status==='recusada'?'badge-red':'badge-amber'}">${n.status}</span></div>`}
+      </div>`;
+    }
+  });
+  panel.innerHTML = html;
+  minas.forEach(n => n.lida = true);
+  updateNotifBadge();
+}
+
+function aprovarTroca(nid){
+  let n = notificacoes.find(x=>x.id===nid); if(!n) return;
+  let esc = getEscByCulto(n.cultoId);
+  if(esc){
+    if(esc.ministro === n.de) esc.ministro = n.para;
+    esc.backings = esc.backings.map(b => b===n.de ? n.para : b);
+    Object.keys(esc.instrumentos||{}).forEach(k => {
+      if(esc.instrumentos[k] === n.de) esc.instrumentos[k] = n.para;
+    });
+  }
+  n.status = 'aprovada';
+  n.lida = true;
+  notificacoes.push({id:nextNid++,tipo:'troca_resp',de:n.para,para:n.de,cultoId:n.cultoId,msg:'Troca aprovada!',lida:false,status:'aprovada'});
+  renderNotifPanel();
+  updateNotifBadge();
+  alert('Troca aprovada e escala atualizada!');
+}
+
+function recusarTroca(nid){
+  let n = notificacoes.find(x=>x.id===nid); if(!n) return;
+  n.status = 'recusada';
+  n.lida = true;
+  notificacoes.push({id:nextNid++,tipo:'troca_resp',de:n.para,para:n.de,cultoId:n.cultoId,msg:'Troca recusada.',lida:false,status:'recusada'});
+  renderNotifPanel();
+  updateNotifBadge();
+}
+
+// ====================== TROCA MODAL ======================
+function showTrocaModal(){
+  let modal = document.getElementById('modal-troca');
+  modal.style.display = 'flex';
+  let mid = dispCurrentUser.id;
+  let meusCultos = escalas.filter(e => e.ministro===mid || (e.backings||[]).includes(mid) || Object.values(e.instrumentos||{}).includes(mid));
+  let sel = document.getElementById('troca-culto');
+  sel.innerHTML = '<option value="">Selecione o culto</option>';
+  meusCultos.forEach(e => {
+    let c = getCById(e.cultoId);
+    if(c) sel.innerHTML += `<option value="${c.id}">${c.nome} — ${fmtShort(c.data)}</option>`;
+  });
+  let subs = document.getElementById('troca-subs');
+  subs.innerHTML = '<option value="">Selecione o substituto</option>';
+  musicos.filter(m => m.id !== mid && m.ativo).forEach(m => subs.innerHTML += `<option value="${m.id}">${m.nome}</option>`);
+}
+
+function closeTroca(){
+  document.getElementById('modal-troca').style.display = 'none';
+}
+
+function enviarTroca(){
+  let cid = parseInt(document.getElementById('troca-culto').value);
+  let subs = parseInt(document.getElementById('troca-subs').value);
+  let motivo = document.getElementById('troca-motivo').value.trim();
+  if(!cid || !subs){ alert('Selecione o culto e o substituto'); return; }
+  notificacoes.push({id:nextNid++,tipo:'troca',de:dispCurrentUser.id,para:subs,cultoId:cid,motivo,lida:false,status:'pendente'});
+  closeTroca();
+  updateNotifBadge();
+  alert('Solicitação de troca enviada!');
+}
+
+// ====================== BUILD EQUIPE ======================
+function buildEquipeHtml(esc){
+  let html = '';
+  if(esc.ministro){ let m = getMById(esc.ministro); if(m) html += `<div class="grupo-label">Ministro(a)</div><div class="chips-wrap">${av(m)} <span style="font-size:13px">${m.nome}</span></div>`; }
+  if(esc.backings && esc.backings.length){
+    html += `<div class="grupo-label">Backing Vocal</div><div class="chips-wrap">`;
+    esc.backings.forEach(id => { let m = getMById(id); if(m) html += `<div style="display:flex;align-items:center;gap:6px">${av(m)}<span style="font-size:13px">${m.nome}</span></div>`; });
+    html += `</div>`;
+  }
+  let instr = Object.entries(esc.instrumentos||{}).filter(([k,v])=>v);
+  if(instr.length){
+    html += `<div class="grupo-label">Instrumentistas</div><div class="chips-wrap">`;
+    instr.forEach(([inst,mid]) => { let m = getMById(mid); if(m) html += `<div class="chip">${inst}: ${m.nome}</div>`; });
+    html += `</div>`;
+  }
+  return html || '<span style="font-size:13px;color:var(--text-muted)">Sem equipe definida</span>';
+}
+
+// ====================== ESCALA GERAL ======================
+function renderGeralLista(){
+  let ano = parseInt(document.getElementById('eg-ano').value) || nowAno();
+  let mes = parseInt(document.getElementById('eg-mes').value) || nowMes();
+  let cList = getCultosMes(ano, mes);
+  let div = document.getElementById('eg-lista');
+  if(!cList.length){
+    div.innerHTML = `<div class="empty"><p>Nenhum culto em ${MESES[mes]} ${ano}</p></div>`;
+    return;
+  }
+  div.innerHTML = cList.map(c => {
+    let esc = getEscByCulto(c.id);
+    let equipe = esc ? buildEquipeHtml(esc) : `<span style="font-size:13px;color:var(--text-muted)">Escala ainda não definida</span>`;
+    return `<div class="card culto-card" style="margin-bottom:12px">
+      <div class="row-flex" style="margin-bottom:10px">
+        <div>
+          <div style="font-size:15px;font-weight:700;color:var(--text)">${c.nome}</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${fmt(c.data)} · ${c.horario||''}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${esc?`<span class="badge badge-blue-solid">Escala definida</span>`:`<span class="badge badge-amber">Sem escala</span>`}
+          ${c.escalaFeita?`<span class="badge badge-green">Finalizada</span>`:''}
+        </div>
+      </div>
+      ${equipe}
+    </div>`;
+  }).join('');
+}
+
+// ====================== ESCALA INDIVIDUAL ======================
+function populateMusicoSel(){
+  let sel = document.getElementById('ei-musico');
+  let val = sel.value;
+  sel.innerHTML = '<option value="">— Selecione o músico —</option>';
+  musicos.filter(m=>m.ativo).forEach(m => sel.innerHTML += `<option value="${m.id}" ${val==m.id?'selected':''}>${m.nome}</option>`);
+}
+
+function renderIndividualLista(){
+  let mid = parseInt(document.getElementById('ei-musico').value);
+  let ano = parseInt(document.getElementById('ei-ano').value) || nowAno();
+  let mes = parseInt(document.getElementById('ei-mes').value) || nowMes();
+  let div = document.getElementById('ei-lista');
+  if(!mid){
+    div.innerHTML = `<div class="empty"><p>Selecione um músico acima.</p></div>`;
+    return;
+  }
+  let m = getMById(mid);
+  let cList = getCultosMes(ano,mes).filter(c => {
+    let e = getEscByCulto(c.id);
+    return e && (e.ministro===mid || (e.backings||[]).includes(mid) || Object.values(e.instrumentos||{}).includes(mid));
+  });
+  if(!cList.length){
+    div.innerHTML = `<div class="card-blue"><p>${m.nome} não está escalado em ${MESES[mes]} ${ano}.</p></div>`;
+    return;
+  }
+  let c = avColor(mid);
+  div.innerHTML = `<div class="card-blue" style="display:flex;align-items:center;gap:12px;margin-bottom:1rem">
+    <div class="avatar" style="width:48px;height:48px;font-size:14px;background:${c[0]}33;color:${c[1]};border:1px solid ${c[0]}66">${iniciais(m.nome)}</div>
+    <div>
+      <div style="font-size:15px;font-weight:700">${m.nome}</div>
+      <div class="chips-wrap" style="margin-top:4px">${m.funcoes.map(f=>`<span class="badge badge-blue">${f}</span>`).join('')}</div>
+    </div>
+  </div>` + cList.map(culto => {
+    let esc = getEscByCulto(culto.id);
+    let minhaFuncao = esc.ministro===mid ? 'Ministro(a)' : (esc.backings||[]).includes(mid) ? 'Backing Vocal' : Object.entries(esc.instrumentos||{}).find(([k,v])=>v===mid)?.[0] || '';
+    return `<div class="card culto-card" style="margin-bottom:12px">
+      <div class="row-flex" style="margin-bottom:10px">
+        <div>
+          <div style="font-size:15px;font-weight:700">${culto.nome}</div>
+          <div style="font-size:12px;color:var(--text-muted)">${fmt(culto.data)} · ${culto.horario||''}</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span class="badge badge-blue">${minhaFuncao}</span>
+        </div>
+      </div>
+      ${buildEquipeHtml(esc)}
+    </div>`;
+  }).join('');
+}
+
+// ====================== DISPONIBILIDADE ======================
+function renderDispPage(){
+  if(!dispCurrentUser) return;
+  let mid = dispCurrentUser.id;
+  let ano = parseInt(document.getElementById('disp-ano').value) || nowAno();
+  let mes = parseInt(document.getElementById('disp-mes').value) || nowMes();
+  let cList = getCultosMes(ano,mes);
+  let div = document.getElementById('disp-lista');
+  document.getElementById('disp-resumo').style.display = 'none';
+  if(!cList.length){
+    div.innerHTML = `<div class="empty"><p>Nenhum culto em ${MESES[mes]} ${ano}.</p></div>`;
+    return;
+  }
+  div.innerHTML = cList.map(c => {
+    let disp = getDisp(mid, c.id);
+    let bloqueado = !c.dispAberto || (c.escalaFeita && disp);
+    let just = getJust(mid, c.id);
+    return `<div class="disp-row${disp?'':' indisp'}" id="drow-${c.id}">
+      <div class="row-flex">
+        <div>
+          <div style="font-size:14px;font-weight:600">${c.nome}</div>
+          <div style="font-size:12px;color:var(--text-muted)">${fmt(c.data)} · ${c.horario||''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="badge ${disp?'badge-green':'badge-red'}" id="dbadge-${c.id}">${disp?'Disponível':'Indisponível'}</span>
+          ${!bloqueado ? `<button class="${disp?'x-btn':'check-btn'}" id="dbtn-${c.id}" onclick="toggleDisp(${mid},${c.id})">${disp?'✕':'✓'}</button>` : ''}
+        </div>
+      </div>
+      ${!disp ? `<div style="margin-top:10px" id="djust-wrap-${c.id}">
+        <label class="form-label">Justificativa</label>
+        <textarea class="form-control" id="djust-${c.id}" placeholder="Motivo da indisponibilidade..." ${bloqueado?'disabled':''}>${just}</textarea>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function toggleDisp(mid,cid){
+  let cur = getDisp(mid,cid);
+  setDisp(mid,cid,!cur);
+  renderDispPage();
+}
+
+function finalizarDisp(){
+  if(!dispCurrentUser) return;
+  let mid = dispCurrentUser.id;
+  let ano = parseInt(document.getElementById('disp-ano').value) || nowAno();
+  let mes = parseInt(document.getElementById('disp-mes').value) || nowMes();
+  let cList = getCultosMes(ano,mes);
+  let disponiveis = cList.filter(c=>getDisp(mid,c.id));
+  let indisp = cList.filter(c=>!getDisp(mid,c.id));
+  let html = `<div style="border-top:1px solid var(--border);padding-top:1.25rem">
+    <div style="font-size:16px;font-weight:700;margin-bottom:1rem">Resumo — ${MESES[mes]} ${ano}</div>`;
+  if(disponiveis.length){
+    html += `<div style="font-size:12px;font-weight:700;color:var(--green)">Disponível (${disponiveis.length})</div>`;
+    disponiveis.forEach(c => html += `<div class="card-green" style="padding:8px 12px;margin-bottom:6px"><div style="font-weight:600">${c.nome}</div><div style="font-size:12px;color:var(--text-muted)">${fmt(c.data)}</div></div>`);
+  }
+  if(indisp.length){
+    html += `<hr><div style="font-size:12px;font-weight:700;color:var(--red)">Indisponível (${indisp.length})</div>`;
+    indisp.forEach(c => {
+      let just = getJust(mid,c.id);
+      html += `<div class="card-red" style="padding:8px 12px;margin-bottom:6px"><div style="font-weight:600">${c.nome}</div><div style="font-size:12px;color:var(--text-muted)">${fmt(c.data)}</div>${just?`<div style="font-size:12px;color:var(--red)">Justificativa: ${just}</div>`:''}</div>`;
+    });
+  }
+  html += '</div>';
+  let res = document.getElementById('disp-resumo');
+  res.style.display = 'block';
+  res.innerHTML = html;
+  res.scrollIntoView({behavior:'smooth'});
+}
+
+// ====================== ADMIN FUNCTIONS ======================
+function showAdminTab(tabId, btn){
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+
+  if(tabId === 'tab-dashboard') renderAdminDash();
+  if(tabId === 'tab-cultos') renderAdminCultos();
+  if(tabId === 'tab-escalas') renderAdminEscalas();
+  if(tabId === 'tab-musicos') renderAdminMusicos();
+  if(tabId === 'tab-disponibilidade') renderAdminDisponibilidade();
+  if(tabId === 'tab-exportar') renderAdminExportar();
+}
+
+function renderAdminDash(){
+  let html = `<h2 style="margin-bottom:1.5rem">Dashboard</h2>
+    <div class="metrics-grid">
+      <div class="metric"><div class="metric-val">${cultos.length}</div><div class="metric-label">Cultos cadastrados</div></div>
+      <div class="metric"><div class="metric-val">${escalas.length}</div><div class="metric-label">Escalas definidas</div></div>
+      <div class="metric"><div class="metric-val">${musicos.filter(m=>m.ativo).length}</div><div class="metric-label">Músicos ativos</div></div>
+      <div class="metric"><div class="metric-val">${notificacoes.filter(n=>n.status==='pendente').length}</div><div class="metric-label">Solicitações pendentes</div></div>
+    </div>
+    <div class="card"><p style="color:var(--text-muted)">Bem-vindo ao painel administrativo. Use as abas acima para gerenciar o ministério.</p></div>`;
+  document.getElementById('tab-dashboard').innerHTML = html;
+}
+
+function renderAdminCultos(){
+  let html = `<h2 style="margin-bottom:1rem">Gerenciar Cultos</h2><div class="card">Funcionalidade em desenvolvimento.</div>`;
+  document.getElementById('tab-cultos').innerHTML = html;
+}
+
+function renderAdminEscalas(){
+  let html = `<h2 style="margin-bottom:1rem">Gerenciar Escalas</h2><div class="card">Funcionalidade em desenvolvimento.</div>`;
+  document.getElementById('tab-escalas').innerHTML = html;
+}
+
+function renderAdminMusicos(){
+  let html = `<h2 style="margin-bottom:1rem">Músicos</h2>
+    <table class="table-wrap"><thead><tr><th>Nome</th><th>Funções</th><th>Login</th><th>Status</th></tr></thead><tbody>`;
+  musicos.forEach(m => {
+    html += `<tr><td>${m.nome}</td><td>${m.funcoes.join(', ')}</td><td>${m.login}</td><td><span class="badge ${m.ativo?'badge-green':'badge-red'}">${m.ativo?'Ativo':'Inativo'}</span></td></tr>`;
+  });
+  html += `</tbody></table>`;
+  document.getElementById('tab-musicos').innerHTML = html;
+}
+
+function renderAdminDisponibilidade(){
+  let html = `<h2 style="margin-bottom:1rem">Disponibilidade Geral</h2><div class="card">Funcionalidade em desenvolvimento.</div>`;
+  document.getElementById('tab-disponibilidade').innerHTML = html;
+}
+
+function renderAdminExportar(){
+  let html = `<h2 style="margin-bottom:1rem">Exportar Dados</h2>
+    <div class="card">
+      <p>Exporte escalas em PDF ou envie por WhatsApp.</p>
+      <button class="btn btn-pdf" onclick="alert('Exportando PDF... (em desenvolvimento)')">📄 Exportar PDF</button>
+    </div>`;
+  document.getElementById('tab-exportar').innerHTML = html;
+}
+
+// ====================== INICIALIZAÇÃO ======================
+window.onload = function(){
+  populateSel('eg');
+  populateSel('ei');
+  populateSel('disp');
+
+  // Fechar painel de notificações ao clicar fora
+  document.addEventListener('click', e => {
+    let panel = document.getElementById('notif-panel');
+    let btn = document.getElementById('notif-btn');
+    if(panel && btn && !panel.contains(e.target) && !btn.contains(e.target)){
+      panel.classList.remove('open');
+    }
+  });
+
+  console.log('%c✅ Escala do Ministério carregada com sucesso!', 'color:#22c55e;font-weight:bold');
+};
+</script>
+</body>
+</html>
